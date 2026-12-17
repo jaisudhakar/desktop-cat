@@ -126,6 +126,25 @@ def find_window(predicate, timeout=8.0):
     return None
 
 
+def minimize_consoles():
+    """Tuck away the runner's own console windows so the desktop looks lived-in, not CI."""
+    classes = {"ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS", "PseudoConsoleWindow"}
+    hits = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def cb(hwnd, _):
+        cls = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, cls, 256)
+        if user32.IsWindowVisible(hwnd) and cls.value in classes:
+            hits.append(hwnd)
+        return True
+
+    user32.EnumWindows(cb, 0)
+    for hwnd in hits:
+        user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+    print("minimized consoles:", len(hits))
+
+
 def place(hwnd, x, y, w, h):
     if hwnd:
         user32.ShowWindow(hwnd, 9)  # SW_RESTORE
@@ -227,6 +246,7 @@ def main():
     ex_hwnd = find_window(lambda t, c: c == "CabinetWClass")
     place(np_hwnd, int(sw * 0.07), int(sh * 0.09), int(sw * 0.4), int(sh * 0.5))
     place(ex_hwnd, int(sw * 0.5), int(sh * 0.14), int(sw * 0.43), int(sh * 0.55))
+    minimize_consoles()
     time.sleep(1.5)
     QGuiApplication.primaryScreen().grabWindow(0).save(str(out / "setup.png"))
 
