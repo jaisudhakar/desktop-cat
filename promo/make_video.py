@@ -54,6 +54,28 @@ SCREEN = QRectF(68, 400, 944, 730)  # inner screen
 TASKBAR_H = 62
 FLOOR = SCREEN.bottom() - TASKBAR_H
 AREA = QRect(int(SCREEN.left()), int(SCREEN.top()), int(SCREEN.width()), int(FLOOR - SCREEN.top()))
+CAPTION_Y = 150  # baseline area of the headline
+FOOTER_Y = 1258
+TEXT = 1.0  # caption size multiplier
+
+# Layouts.  9:16 keeps text and logo inside the Reels/Stories safe zone
+# (roughly y 250-1500): the top bar and the bottom caption/buttons cover the rest.
+FORMATS = {
+    "4x5": dict(W=1080, H=1350, SCREEN=(68, 400, 944, 730), CAPTION_Y=150, FOOTER_Y=1258, TEXT=1.0),
+    "9x16": dict(W=1080, H=1920, SCREEN=(68, 760, 944, 750), CAPTION_Y=520, FOOTER_Y=286, TEXT=1.14),
+}
+
+
+def configure(fmt: str):
+    global W, H, SCREEN, FLOOR, AREA, CAPTION_Y, FOOTER_Y, TEXT
+    cfg = FORMATS[fmt]
+    W, H = cfg["W"], cfg["H"]
+    SCREEN = QRectF(*cfg["SCREEN"])
+    FLOOR = SCREEN.bottom() - TASKBAR_H
+    AREA = QRect(int(SCREEN.left()), int(SCREEN.top()), int(SCREEN.width()), int(FLOOR - SCREEN.top()))
+    CAPTION_Y = cfg["CAPTION_Y"]
+    FOOTER_Y = cfg["FOOTER_Y"]
+    TEXT = cfg["TEXT"]
 
 INK = QColor("#1d2033")
 MUTED = QColor("#5a5f78")
@@ -103,6 +125,7 @@ def draw_background(p: QPainter, t: float):
     p.fillRect(QRectF(0, 0, W, H), g)
     # soft glows
     for cx, cy, r, col in ((150, 180, 420, "#ffd8a8"), (980, 300, 380, "#ffc9de"), (900, 1250, 460, "#d9ccff")):
+        cy *= H / 1350
         rg = QRadialGradient(QPointF(cx, cy), r)
         c = QColor(col)
         c.setAlpha(150)
@@ -331,7 +354,7 @@ def draw_caption(p: QPainter, cap: Caption, local: float, length: float):
     p.save()
     p.setOpacity(k)
     dy = (1 - appear) * 40 + (1 - leave) * -20
-    y = 150 + dy
+    y = CAPTION_Y + dy
     if cap.tag:
         f = font("Inter", 24, QFont.Weight.Bold)
         fm = QFontMetricsF(f)
@@ -343,18 +366,18 @@ def draw_caption(p: QPainter, cap: Caption, local: float, length: float):
         p.setPen(QColor("#ffffff"))
         p.setFont(f)
         p.drawText(pill, Qt.AlignmentFlag.AlignCenter, cap.tag)
-    f = font("Inter Display", 80 if len(cap.title) == 1 else 70, QFont.Weight.ExtraBold)
+    f = font("Inter Display", (80 if len(cap.title) == 1 else 70) * TEXT, QFont.Weight.ExtraBold)
     f.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 98)
-    line_h = 84 if len(cap.title) > 1 else 0
+    line_h = 84 * TEXT if len(cap.title) > 1 else 0
     if len(cap.title) > 1:
-        y -= 32
+        y -= 32 * TEXT
     for i, line in enumerate(cap.title):
         draw_rich_line(p, line, W / 2, y + 30 + i * line_h, f, INK, ACCENT)
     if cap.sub:
-        sf = font("Inter", 34, QFont.Weight.Medium)
+        sf = font("Inter", 34 * TEXT, QFont.Weight.Medium)
         p.setFont(sf)
         p.setPen(MUTED)
-        sy = y + 30 + (len(cap.title) - 1) * line_h + 62
+        sy = y + 30 + (len(cap.title) - 1) * line_h + 62 * TEXT
         p.drawText(QRectF(40, sy - 40, W - 80, 54), Qt.AlignmentFlag.AlignCenter, cap.sub)
     p.restore()
 
@@ -369,7 +392,7 @@ def draw_footer(p: QPainter, alpha: float = 1.0):
     fs = font("Inter", 26, QFont.Weight.Medium)
     w = 44 + 12 + fm.horizontalAdvance(label) + QFontMetricsF(fs).horizontalAdvance(sub)
     x = W / 2 - w / 2
-    y = 1258
+    y = FOOTER_Y
     p.drawImage(QRectF(x, y - 8, 44, 44), ICON)
     p.setFont(f)
     p.setPen(INK)
@@ -869,8 +892,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--stills", nargs="*", type=float, help="render PNG stills at these times instead of a video")
     ap.add_argument("--no-music", action="store_true")
-    ap.add_argument("-o", "--output", default=str(ROOT / "promo" / "desktop-cat-promo.mp4"))
+    ap.add_argument("--format", choices=sorted(FORMATS), default="4x5",
+                    help="4x5 = 1080x1350 feed video (default), 9x16 = 1080x1920 Reels/Stories/Shorts")
+    ap.add_argument("-o", "--output")
     args = ap.parse_args()
+    configure(args.format)
+    if not args.output:
+        suffix = "" if args.format == "4x5" else "-" + args.format
+        args.output = str(ROOT / "promo" / f"desktop-cat-promo{suffix}.mp4")
     if args.stills is not None:
         render(None, args.stills or [1.0, 5.0, 9.0, 13.0, 16.5, 21.0, 26.0, 29.5, 33.5])
         return

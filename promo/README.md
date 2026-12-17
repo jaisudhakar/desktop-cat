@@ -1,8 +1,14 @@
 # Promo video
 
-`desktop-cat-promo.mp4`: 36 s, 1080×1350 (4:5), H.264 + AAC, 30 fps.
-The 4:5 shape fills the most screen in both the LinkedIn and Instagram feeds.
-`cover.png` is the end card, for use as the post thumbnail.
+| File | Size | Use it for |
+| --- | --- | --- |
+| `desktop-cat-promo.mp4` | 1080×1350 (4:5) | LinkedIn and Instagram feed posts |
+| `desktop-cat-promo-9x16.mp4` | 1080×1920 (9:16) | Instagram Reels and Stories, also YouTube Shorts and TikTok |
+| `cover.png`, `cover-9x16.png` | | post thumbnails (the end card) |
+
+Both are 36 s, H.264 + AAC, 30 fps. In the 9:16 version the captions and logo
+stay inside the Reels/Stories safe zone, clear of the app's top bar and the
+bottom caption and buttons.
 
 Every cat, toy and effect in the video is drawn by the app's own code: each
 scene runs the real cat simulation. The soundtrack (a ukulele-style loop plus
@@ -12,7 +18,8 @@ licensing questions.
 Re-render after changing the app or the script (needs ffmpeg, PySide6, numpy):
 
 ```bash
-python promo/make_video.py              # full video
+python promo/make_video.py              # 4:5 feed video
+python promo/make_video.py --format 9x16  # vertical Reels/Stories video
 python promo/make_video.py --stills     # a few PNG frames for a quick look
 python promo/make_video.py --no-music   # silent video, e.g. to add trending audio in Instagram
 ```
