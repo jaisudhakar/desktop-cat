@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Cat
+GenericName=Desktop Pet
+Comment=A playful cat that lives on your desktop
+Exec=desktop-cat
+Icon=desktop-cat
+Terminal=false
+Categories=Game;Amusement;
+Keywords=cat;pet;kitten;desktop;toy;
+StartupNotify=false
