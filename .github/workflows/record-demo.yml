@@ -1,0 +1,85 @@
+name: Record Windows demo
+
+# Records the real app on a real Windows desktop for the promo video.
+# Runs when the recording script changes; the footage is committed back to
+# the same branch under promo/raw/<runner>/.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "promo/windows/**"
+      - ".github/workflows/record-demo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: ffmpeg
+        shell: pwsh
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+          ffmpeg -hide_banner -devices 2>&1 | Select-String gdigrab
+      - name: Always show all tray icons
+        shell: pwsh
+        run: |
+          Set-ItemProperty -Path HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer -Name EnableAutoTray -Value 0 -Type DWord
+          Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 6
+          if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 5 }
+      - name: Record
+        shell: pwsh
+        run: |
+          $env:Path = "C:\ProgramData\chocolatey\bin;" + $env:Path
+          python promo/windows/record_demo.py --out out/${{ matrix.os }}
+      - name: Keep only what the edit needs
+        if: always()
+        shell: pwsh
+        run: |
+          $d = "out/${{ matrix.os }}"
+          if (Test-Path $d) {
+            Remove-Item -Recurse -Force "$d/appdata", "$d/wallpaper.png", "$d/settings.json" -ErrorAction SilentlyContinue
+            Get-ChildItem $d | Format-Table Name, Length
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: footage-${{ matrix.os }}
+          path: out/
+          if-no-files-found: warn
+
+  commit:
+    needs: record
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: footage-*
+          path: promo/raw
+          merge-multiple: true
+      - name: Commit footage to the branch
+        run: |
+          ls -laR promo/raw || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          git add promo/raw
+          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
+          git commit -m "Add Windows demo footage from run ${{ github.run_id }}"
+          for i in 1 2 3; do git push origin HEAD:${{ github.ref_name }} && break; git pull --rebase origin ${{ github.ref_name }}; done

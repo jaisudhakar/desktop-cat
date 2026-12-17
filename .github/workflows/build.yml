@@ -4,6 +4,7 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
+    paths-ignore: ["promo/**", ".github/workflows/record-demo.yml"]
   pull_request:
   workflow_dispatch:
 
