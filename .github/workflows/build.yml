@@ -4,7 +4,7 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
-    paths-ignore: ["promo/**", ".github/workflows/record-demo.yml"]
+    paths-ignore: ["promo/**", "downloads/**", ".github/workflows/record-demo.yml", ".github/workflows/share-lion.yml"]
   pull_request:
   workflow_dispatch:
 
@@ -75,22 +75,34 @@ jobs:
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
             choco install innosetup -y --no-progress
           }
-      - name: Build
+      - name: Build Desktop Cat
         shell: pwsh
         run: ./packaging/windows/build.ps1
-      - name: Smoke test the bundle
+      - name: Build Desktop Lion
+        shell: pwsh
+        run: ./packaging/windows/build.ps1 -Edition lion
+      - name: Smoke test both bundles
         shell: pwsh
         run: |
-          $p = Start-Process -FilePath dist\desktop-cat\desktop-cat.exe -ArgumentList "--reset" -PassThru
-          Start-Sleep -Seconds 6
-          if ($p.HasExited) { throw "desktop-cat.exe exited early with code $($p.ExitCode)" }
-          Stop-Process -Id $p.Id -Force
+          foreach ($app in "desktop-cat", "desktop-lion") {
+            $p = Start-Process -FilePath "dist\$app\$app.exe" -ArgumentList "--reset" -PassThru
+            Start-Sleep -Seconds 6
+            if ($p.HasExited) { throw "$app.exe exited early with code $($p.ExitCode)" }
+            Stop-Process -Id $p.Id -Force
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-cat-windows
           path: |
-            dist/*.exe
-            dist/*.zip
+            dist/DesktopCat-Setup-*.exe
+            dist/desktop-cat_*.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-lion-windows
+          path: |
+            dist/DesktopLion-Setup-*.exe
+            dist/desktop-lion_*.zip
           if-no-files-found: error
 
   release:

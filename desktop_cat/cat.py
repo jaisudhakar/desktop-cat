@@ -7,6 +7,7 @@ import random
 from PySide6.QtCore import QRectF
 
 from .drag import DragTracker
+from .edition import EDITION
 from .palettes import get_palette
 from .render import HEAD_POS, POSE_BOUNDS, Pose, bubble_rect, draw_bubble, draw_cat, draw_effect
 
@@ -18,8 +19,8 @@ WALK_SPEED = 55.0
 RUN_SPEED = 240.0
 GRAB_HEIGHT = 80.0  # where the cat is held (scruff), above its feet when dangling
 
-MEOWS = ("Meow!", "Mrrp?", "Mew", "Mrow!", "Nya~", "Prrrt")
-HAPPY = ("Purr~", "Mrrp!", "Prrr", "♥")
+MEOWS = EDITION.calls
+HAPPY = EDITION.happy
 
 POSE_FOR_STATE = {
     "stand": "stand",
@@ -266,7 +267,7 @@ class Cat:
             self.jump_cd = 0.5
             self.set_state("land", 0.16)
             if impact > 1700 * s:
-                self.say(random.choice(("Mrow!", "Oof!", "Hmph")), 1.4)
+                self.say(random.choice(EDITION.startled), 1.4)
 
     # ------------------------------------------------------------------ reactions
 
@@ -360,7 +361,7 @@ class Cat:
                 toy.kick(self.facing * random.uniform(260, 700) * s, -random.uniform(120, 560) * s)
                 self.interest -= random.uniform(0.06, 0.14)
                 if random.random() < 0.15:
-                    self.say(random.choice(("Mrrp!", "Hehe", "Nya!")), 1.2)
+                    self.say(random.choice(EDITION.playful), 1.2)
             elif self.state not in ("stand", "watch"):
                 self.set_state("watch", 0.6)
             return True
@@ -530,7 +531,7 @@ class Cat:
         if self.annoy > 4.5:
             self.annoy = 2.5
             self.happy = 0.0
-            self.say("Hss!", 1.4)
+            self.say(EDITION.upset, 1.4)
             area = self.world.area_at(self.x, self.y - 4)
             self.target_x = self.x - self.facing * 250 * self.s
             self.target_x = min(max(self.target_x, area.left + 60 * self.s), area.right - 60 * self.s)
@@ -569,7 +570,7 @@ class Cat:
     def grab(self, gx: float, gy: float):
         if not self.held:
             if self.state == "sleep":
-                self.say("Mrr?!", 1.2)
+                self.say(EDITION.surprised, 1.2)
             self.held = True
             self.held_time = 0.0
             self.on_ground = False
@@ -673,6 +674,8 @@ class Cat:
         s = self.s
         ox, oy = CAT_W / 2, CAT_H - FOOT
         x0, y0, x1, y1 = POSE_BOUNDS.get(kind, POSE_BOUNDS["stand"])
+        if self.palette.mane is not None:  # the mane sticks out past a cat's head
+            x0, y0, x1 = x0 - 6, y0 - 10, x1 + 10
         if self.facing < 0:
             x0, x1 = -x1, -x0
         rects = [((ox + x0) * s, (oy + y0) * s, (x1 - x0) * s, (y1 - y0) * s)]

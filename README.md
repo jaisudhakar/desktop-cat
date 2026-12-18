@@ -60,6 +60,25 @@ Run `DesktopCat-Setup-1.0.0.exe`. You can also use the portable
 Windows SmartScreen may warn because the build isn't code-signed. Choose
 **More info → Run anyway**.
 
+## Desktop Lion edition
+
+![Desktop Lion poses and coats](docs/lions.png)
+
+The same app with lions instead of cats: a shaggy mane, round ears, a tufted
+tail, and roars instead of meows. Five coats: **Lion**, **Lioness**,
+**White lion**, **Black-maned lion** and **Red-maned lion**. Everything else
+works the same (petting, yarn, fish, laser pointer, throwing, naps, tray menu).
+
+On Windows, run `DesktopLion-Setup-1.0.0.exe` or unzip
+`desktop-lion_1.0.0_windows_x64.zip` and run `desktop-lion.exe`. It installs
+separately from Desktop Cat and keeps its own settings, so you can have both.
+
+From source, set `DESKTOP_PET_EDITION=lion`:
+
+```bash
+DESKTOP_PET_EDITION=lion python -m desktop_cat          # Windows: set DESKTOP_PET_EDITION=lion
+```
+
 ## Run from source
 
 ```bash
@@ -91,7 +110,7 @@ Every push runs `.github/workflows/build.yml`, which runs the tests and builds:
 | Runner | Output |
 | --- | --- |
 | `ubuntu-22.04` | `desktop-cat_<ver>_amd64.deb`, `desktop-cat_<ver>_linux_amd64.tar.gz` |
-| `windows-latest` | `DesktopCat-Setup-<ver>.exe` (Inno Setup), `desktop-cat_<ver>_windows_x64.zip` |
+| `windows-latest` | `DesktopCat-Setup-<ver>.exe` (Inno Setup), `desktop-cat_<ver>_windows_x64.zip`, and the same for Desktop Lion: `DesktopLion-Setup-<ver>.exe`, `desktop-lion_<ver>_windows_x64.zip` |
 
 Pushing a tag like `v1.0.0` also attaches these files to a GitHub Release.
 
@@ -105,6 +124,7 @@ bash packaging/linux/build_deb.sh          # on Ubuntu
 ```powershell
 pip install -r requirements-dev.txt
 powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1   # on Windows
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Edition lion   # Desktop Lion
 ```
 
 PyInstaller can't cross-compile, so build each package on its own OS.

@@ -5,6 +5,7 @@ from PySide6.QtGui import QAction, QActionGroup, QIcon, QPixmap
 from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QMessageBox, QSystemTrayIcon
 
 from . import __version__
+from .edition import EDITION
 from .palettes import PALETTES
 from .render import make_icon_image
 from .settings import APP_NAME, SIZES, autostart_enabled, set_autostart
@@ -25,6 +26,13 @@ def app_icon() -> QIcon:
     return icon
 
 
+def _title(cat) -> str:
+    label = PALETTES[cat.coat].label
+    if EDITION.animal in label.lower():  # "White lion", "Lioness"
+        return f"{cat.name} the {label.lower()}"
+    return f"{cat.name} the {label.lower()} {EDITION.animal}"
+
+
 def _act(menu: QMenu, text: str, slot, checkable=False, checked=False, icon=None) -> QAction:
     action = QAction(text, menu)
     if icon is not None:
@@ -42,7 +50,7 @@ def fill_menu(menu: QMenu, pg, cat=None, toy=None):
     menu.clear()
 
     if cat is not None:
-        title = menu.addAction(coat_icon(cat.coat), f"{cat.name} the {PALETTES[cat.coat].label.lower()} cat")
+        title = menu.addAction(coat_icon(cat.coat), _title(cat))
         title.setEnabled(False)
         _act(menu, "Pet", cat.pet)
         _act(menu, "Give a fish", lambda: pg.drop_fish(near=cat))
@@ -70,7 +78,7 @@ def fill_menu(menu: QMenu, pg, cat=None, toy=None):
         _act(menu, "Put this away", lambda: pg.remove_toy(toy))
         menu.addSeparator()
 
-    add = menu.addMenu(coat_icon("orange"), "Add a cat")
+    add = menu.addMenu(coat_icon(EDITION.default_coat), f"Add a {EDITION.animal}")
     for key, pal in PALETTES.items():
         _act(add, pal.label, lambda _=False, k=key: pg.add_cat(k), icon=coat_icon(key))
     add.addSeparator()
@@ -82,14 +90,14 @@ def fill_menu(menu: QMenu, pg, cat=None, toy=None):
     _act(menu, "Clear toys", pg.clear_toys)
     menu.addSeparator()
 
-    sizes = menu.addMenu("Cat size")
+    sizes = menu.addMenu(f"{EDITION.animal.title()} size")
     group = QActionGroup(sizes)
     for label, scale in SIZES:
         a = _act(sizes, label, lambda _=False, sc=scale: pg.set_scale(sc),
                  checkable=True, checked=abs(pg.scale - scale) < 0.01)
         group.addAction(a)
 
-    _act(menu, "Hide cats", lambda checked: pg.set_hidden(checked), checkable=True, checked=pg.hidden)
+    _act(menu, f"Hide {EDITION.animals}", lambda checked: pg.set_hidden(checked), checkable=True, checked=pg.hidden)
     _act(menu, "Start at login", lambda checked: set_autostart(checked), checkable=True, checked=autostart_enabled())
     _act(menu, "About", show_about)
     menu.addSeparator()
@@ -102,11 +110,11 @@ def show_about():
         None,
         f"About {APP_NAME}",
         f"<h3>{APP_NAME} {__version__}</h3>"
-        "<p>A little cat that lives on your desktop.</p>"
+        f"<p>A little {EDITION.animal} that lives on your desktop.</p>"
         "<ul>"
-        "<li><b>Click</b> a cat to pet it</li>"
+        f"<li><b>Click</b> a {EDITION.animal} to pet it</li>"
         "<li><b>Drag</b> to pick it up, let go to drop or throw it</li>"
-        "<li><b>Double-click</b> to make it meow</li>"
+        f"<li><b>Double-click</b> to make it {EDITION.call_verb}</li>"
         "<li><b>Right-click</b> for more</li>"
         "</ul>"
         "<p>Toss it a yarn ball, drop a fish, or turn on the laser pointer and wave your mouse around.</p>",
@@ -131,6 +139,6 @@ class Tray:
             if self.pg.hidden:
                 self.pg.set_hidden(False)
             for cat in self.pg.cats:
-                cat.say("Meow?", 1.5)
+                cat.say(EDITION.hello, 1.5)
         elif reason == QSystemTrayIcon.ActivationReason.DoubleClick:
             self.pg.drop_fish()

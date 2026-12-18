@@ -9,7 +9,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
 from desktop_cat.cat import Cat
-from desktop_cat.palettes import PALETTES
+from desktop_cat.palettes import LION_PALETTES, PALETTES
 from desktop_cat.playground import Playground
 from desktop_cat.render import POSE_BOUNDS, Pose, draw_cat, make_icon_image
 from desktop_cat.settings import Settings
@@ -179,3 +179,68 @@ def test_cat_rendering_through_paint(pg):
     rects = cat._mask_rects(cat.pose_kind())
     assert rects and all(r[2] > 0 and r[3] > 0 for r in rects)
     assert isinstance(cat, Cat)
+
+
+# ---------------------------------------------------------------- lion edition
+
+
+@pytest.mark.parametrize("coat", list(LION_PALETTES))
+def test_every_lion_pose_renders(coat):
+    pal = LION_PALETTES[coat]
+    img = QImage(220, 180, QImage.Format.Format_ARGB32)
+    for kind in POSE_BOUNDS:
+        img.fill(QColor(0, 0, 0, 0))
+        p = QPainter(img)
+        p.translate(110, 170)
+        draw_cat(p, pal, Pose(kind=kind, phase=1.0, tail=0.5, angle=20, t=2.0))
+        p.end()
+        assert any(img.pixelColor(x, y).alpha() > 0 for x in range(0, 220, 4) for y in range(0, 180, 4)), kind
+    icon = make_icon_image(64, pal)
+    assert icon.pixelColor(32, 34).alpha() == 255
+
+
+LION_SCRIPT = r"""
+import os, random, sys
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
+from PySide6.QtCore import QRect
+from PySide6.QtWidgets import QApplication, QMenu
+app = QApplication([])
+from desktop_cat.edition import EDITION
+from desktop_cat.menu import fill_menu
+from desktop_cat.palettes import LION_PALETTES, PALETTES
+from desktop_cat.playground import Playground
+from desktop_cat.settings import APP_NAME, Settings, config_dir
+assert EDITION.key == "lion" and APP_NAME == "Desktop Lion", APP_NAME
+assert config_dir().name in ("DesktopLion", "desktop-lion"), config_dir()
+assert set(PALETTES) == {"lion", "lioness", "white_lion", "black_mane", "red_mane"}
+random.seed(3)
+pg = Playground(Settings(path=sys.argv[1], scale=1.0), headless=True)
+pg.set_areas([QRect(0, 0, 1920, 1040)])
+leo = pg.add_cat("lion", "Leo")
+pg.add_cat(None)
+for _ in range(600):
+    pg.step(1 / 60)
+assert all(c.coat in PALETTES for c in pg.cats)
+leo.meow()
+assert leo.bubble[0] in EDITION.calls
+menu = QMenu()
+fill_menu(menu, pg, leo)
+texts = [a.text() for a in menu.actions()] + [m.title() for m in menu.findChildren(QMenu)]
+assert "Leo the lion" in texts and "Add a lion" in texts and "Lion size" in texts, texts
+pg.save()
+print("lion ok")
+"""
+
+
+def test_lion_edition_end_to_end(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    env = dict(os.environ, DESKTOP_PET_EDITION="lion", PYTHONPATH=str(Path(__file__).resolve().parent.parent))
+    out = subprocess.run(
+        [sys.executable, "-c", LION_SCRIPT, str(tmp_path / "s.json")],
+        env=env, capture_output=True, text=True, timeout=120,
+    )  # fmt: skip
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert "lion ok" in out.stdout

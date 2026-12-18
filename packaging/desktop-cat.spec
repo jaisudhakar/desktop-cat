@@ -1,10 +1,16 @@
 # PyInstaller spec for Desktop Cat (Linux and Windows).
 #   pyinstaller --noconfirm packaging/desktop-cat.spec
+# Set DESKTOP_PET_EDITION=lion to build Desktop Lion instead.
+import os
 import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
 IS_WIN = sys.platform.startswith("win")
+LION = os.environ.get("DESKTOP_PET_EDITION", "cat").strip().lower() == "lion"
+APP = "desktop-lion" if LION else "desktop-cat"
+LAUNCHER = "launcher_lion.py" if LION else "launcher.py"
+ASSETS = ROOT / "assets" / "lion" if LION else ROOT / "assets"
 
 # Qt pieces we never use; leaving them out keeps the bundle small.
 EXCLUDES = [
@@ -14,10 +20,10 @@ EXCLUDES = [
 ]
 
 a = Analysis(
-    [str(ROOT / "packaging" / "launcher.py")],
+    [str(ROOT / "packaging" / LAUNCHER)],
     pathex=[str(ROOT)],
     binaries=[],
-    datas=[(str(ROOT / "assets" / "icon.png"), "assets")],
+    datas=[(str(ASSETS / "icon.png"), "assets")],
     hiddenimports=["PySide6.QtNetwork"],
     excludes=EXCLUDES,
     noarchive=False,
@@ -47,10 +53,10 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="desktop-cat",
+    name=APP,
     console=False,
-    icon=str(ROOT / "assets" / "icon.ico") if IS_WIN else None,
+    icon=str(ASSETS / "icon.ico") if IS_WIN else None,
     version=str(ROOT / "packaging" / "windows" / "version_info.txt") if IS_WIN else None,
     upx=False,
 )
-coll = COLLECT(exe, a.binaries, a.datas, name="desktop-cat", upx=False)
+coll = COLLECT(exe, a.binaries, a.datas, name=APP, upx=False)

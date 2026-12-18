@@ -1,0 +1,69 @@
+name: Share Desktop Lion installer
+
+# Builds the Desktop Lion Windows installer and commits it to downloads/ on the
+# same branch, so it has a plain download link that needs no GitHub sign-in.
+# Runs when this file changes, or by hand from the Actions tab.
+on:
+  push:
+    paths: [".github/workflows/share-lion.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Make sure Inno Setup is available
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Build Desktop Lion
+        shell: pwsh
+        run: ./packaging/windows/build.ps1 -Edition lion
+      - name: Smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\desktop-lion\desktop-lion.exe -ArgumentList "--reset" -PassThru
+          Start-Sleep -Seconds 6
+          if ($p.HasExited) { throw "desktop-lion.exe exited early with code $($p.ExitCode)" }
+          Stop-Process -Id $p.Id -Force
+          Start-Sleep -Seconds 1
+          Get-ChildItem dist\DesktopLion-Setup-*.exe | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-lion-installer
+          path: dist/DesktopLion-Setup-*.exe
+          if-no-files-found: error
+
+  commit:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-lion-installer
+          path: downloads
+      - name: Commit the installer to the branch
+        run: |
+          ls -la downloads
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add downloads
+          git commit -m "Add Desktop Lion Windows installer from run ${{ github.run_id }}"
+          for i in 1 2 3 4; do
+            git pull --rebase origin "${{ github.ref_name }}" && git push origin "HEAD:${{ github.ref_name }}" && exit 0
+            sleep $((i * 5))
+          done
+          exit 1

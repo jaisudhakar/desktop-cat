@@ -8,8 +8,11 @@ import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-APP_ID = "desktop-cat"
-APP_NAME = "Desktop Cat"
+from .edition import EDITION
+
+APP_ID = EDITION.app_id
+APP_NAME = EDITION.app_name
+RUN_VALUE = EDITION.folder  # name of the Windows "Run" registry value
 
 SIZES = (("Tiny", 0.8), ("Small", 1.0), ("Medium", 1.25), ("Large", 1.6), ("Huge", 2.1))
 DEFAULT_SCALE = 1.25
@@ -18,7 +21,7 @@ DEFAULT_SCALE = 1.25
 def config_dir() -> Path:
     if sys.platform.startswith("win"):
         base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
-        return base / "DesktopCat"
+        return base / EDITION.folder
     base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
     return base / APP_ID
 
@@ -40,7 +43,7 @@ class Settings:
         cats = data.get("cats")
         if isinstance(cats, list):
             s.cats = [
-                {"coat": str(c.get("coat", "orange")), "name": str(c.get("name", "Cat"))[:40]}
+                {"coat": str(c.get("coat", EDITION.default_coat)), "name": str(c.get("name", EDITION.animal.title()))[:40]}
                 for c in cats
                 if isinstance(c, dict)
             ][:20]
@@ -60,7 +63,7 @@ class Settings:
             tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
             os.replace(tmp, path)
         except OSError as exc:  # never crash the pet over a settings file
-            print(f"desktop-cat: could not save settings: {exc}", file=sys.stderr)
+            print(f"{APP_ID}: could not save settings: {exc}", file=sys.stderr)
 
 
 # ---------------------------------------------------------------- autostart
@@ -91,7 +94,7 @@ def autostart_enabled() -> bool:
             import winreg
 
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as key:
-                winreg.QueryValueEx(key, "DesktopCat")
+                winreg.QueryValueEx(key, RUN_VALUE)
             return True
         except OSError:
             return False
@@ -108,10 +111,10 @@ def set_autostart(enabled: bool) -> bool:
 
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
                 if enabled:
-                    winreg.SetValueEx(key, "DesktopCat", 0, winreg.REG_SZ, subprocess.list2cmdline(cmd))
+                    winreg.SetValueEx(key, RUN_VALUE, 0, winreg.REG_SZ, subprocess.list2cmdline(cmd))
                 else:
                     try:
-                        winreg.DeleteValue(key, "DesktopCat")
+                        winreg.DeleteValue(key, RUN_VALUE)
                     except FileNotFoundError:
                         pass
             return True
@@ -122,7 +125,7 @@ def set_autostart(enabled: bool) -> bool:
                 "[Desktop Entry]\n"
                 "Type=Application\n"
                 f"Name={APP_NAME}\n"
-                "Comment=A playful cat that lives on your desktop\n"
+                f"Comment=A playful {EDITION.animal} that lives on your desktop\n"
                 f"Exec={' '.join(shlex.quote(c) for c in cmd)}\n"
                 f"Icon={APP_ID}\n"
                 "X-GNOME-Autostart-enabled=true\n"
@@ -133,5 +136,5 @@ def set_autostart(enabled: bool) -> bool:
             path.unlink()
         return True
     except OSError as exc:
-        print(f"desktop-cat: could not change autostart: {exc}", file=sys.stderr)
+        print(f"{APP_ID}: could not change autostart: {exc}", file=sys.stderr)
         return False

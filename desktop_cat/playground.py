@@ -8,14 +8,12 @@ from PySide6.QtCore import QElapsedTimer, QObject, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 
 from .cat import Cat
+from .edition import EDITION
 from .palettes import PALETTES
 from .sprite import SpriteWindow, is_x11
 from .toys import Fish, LaserDot, YarnBall
 
-NAMES = (
-    "Mochi", "Luna", "Biscuit", "Pumpkin", "Ziggy", "Nori", "Tofu", "Pepper", "Miso",
-    "Olive", "Sushi", "Ginger", "Pixel", "Noodle", "Mango", "Socks", "Waffles", "Bean",
-)  # fmt: skip
+NAMES = EDITION.names
 
 MAX_CATS = 12
 MAX_TOYS = 6
@@ -132,7 +130,7 @@ class Playground(QObject):
     def unused_name(self) -> str:
         used = {c.name for c in self.cats}
         free = [n for n in NAMES if n not in used]
-        return random.choice(free) if free else f"Cat {len(self.cats) + 1}"
+        return random.choice(free) if free else f"{EDITION.animal.title()} {len(self.cats) + 1}"
 
     def add_cat(self, coat: str | None = None, name: str | None = None, save: bool = True, drop: bool = True):
         if len(self.cats) >= MAX_CATS:

@@ -122,6 +122,24 @@ def _leg(p: QPainter, pal: Palette, top, foot, far: bool, width: float = 6.4):
 
 def _tail(p: QPainter, pal: Palette, path: QPainterPath, width: float = 6.0):
     col = pal.points or pal.fur
+    if pal.tuft is not None:  # lions: thinner tail with a tassel on the end
+        _stroke_outlined(p, _sub_path(path, 0.0, 0.9), width * 0.8, col, pal.outline)
+        end = path.pointAtPercent(1.0)
+        before = path.pointAtPercent(0.9)
+        ang = math.degrees(math.atan2(end.y() - before.y(), end.x() - before.x()))
+        p.save()
+        p.translate(end)
+        p.rotate(ang)
+        tassel = QPainterPath(QPointF(-6.5, 0))
+        tassel.cubicTo(QPointF(-4, -6.5), QPointF(4, -6.5), QPointF(6, -1.5))
+        tassel.lineTo(QPointF(3.5, 0))
+        tassel.lineTo(QPointF(6, 1.5))
+        tassel.cubicTo(QPointF(4, 6.5), QPointF(-4, 6.5), QPointF(-6.5, 0))
+        p.setPen(_pen(pal.outline, OUTLINE_W))
+        p.setBrush(pal.tuft)
+        p.drawPath(tassel)
+        p.restore()
+        return
     _stroke_outlined(p, path, width, col, pal.outline)
     tip = pal.stripe or pal.socks
     if tip is not None and pal.points is None:
@@ -208,13 +226,73 @@ def _eye(p: QPainter, pal: Palette, x, y, style: str, look_x: float, look_y: flo
         p.drawLine(QPointF(x - rx, y - ry * 0.05), QPointF(x + rx, y - ry * 0.05))
 
 
+def _mane_path(radius: float, tufts: int, depth: float, phase: float = 0.0) -> QPainterPath:
+    """A shaggy ring: a circle with rounded tufts all around."""
+    path = QPainterPath()
+    steps = tufts * 8
+    for i in range(steps + 1):
+        a = 2 * math.pi * i / steps + phase
+        wave = abs(math.cos(tufts * (a - phase) / 2))  # rounded bumps, sharp dips between
+        r = radius + depth * (wave ** 0.6 - 0.5)
+        pt = QPointF(1 + math.cos(a) * r, 2 + math.sin(a) * r * 0.94)
+        if i == 0:
+            path.moveTo(pt)
+        else:
+            path.lineTo(pt)
+    path.closeSubpath()
+    return path
+
+
+def _draw_mane(p: QPainter, pal: Palette, pose: Pose):
+    sway = math.sin(pose.t * 1.6) * 0.04
+    outer = _mane_path(22.5, 13, 5.5, sway)
+    p.setPen(_pen(pal.outline, OUTLINE_W))
+    p.setBrush(pal.mane)
+    p.drawPath(outer)
+    if pal.mane_inner is not None:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(pal.mane_inner)
+        p.drawPath(_mane_path(18.0, 11, 4.0, 0.25 - sway))
+    # a few strands for texture
+    strand = QColor(pal.mane)
+    strand.setAlpha(170)
+    p.setPen(_pen(strand.darker(125), 1.0))
+    for i in range(12):
+        a = 2 * math.pi * (i + 0.5) / 12
+        r0, r1 = 15.5, 21.0
+        p.drawLine(QPointF(1 + math.cos(a) * r0, 2 + math.sin(a) * r0), QPointF(1 + math.cos(a) * r1, 2 + math.sin(a) * r1))
+
+
+def _round_ears(p: QPainter, pal: Palette, pose: Pose):
+    if pose.ears_back:
+        spots = ((-14, -7, -30), (18, -7, 30))
+    else:
+        spots = ((-10.5, -12.5, -20), (13.5, -12.5, 20))
+    for x, y, rot in spots:
+        p.save()
+        p.translate(x, y)
+        p.rotate(rot)
+        p.setPen(_pen(pal.outline, OUTLINE_W))
+        p.setBrush(pal.fur)
+        p.drawEllipse(QPointF(0, 0), 5.2, 4.6)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(pal.inner_ear)
+        p.drawEllipse(QPointF(0, 0.6), 2.8, 2.4)
+        p.restore()
+
+
 def draw_head(p: QPainter, pal: Palette, cx: float, cy: float, pose: Pose, tilt: float = 0.0):
     p.save()
     p.translate(cx, cy)
     p.rotate(tilt)
     ear_col = pal.points or pal.fur
 
-    if pose.ears_back:
+    if pal.mane is not None:
+        _draw_mane(p, pal, pose)
+    if pal.round_ears:
+        _round_ears(p, pal, pose)
+        ears = ()
+    elif pose.ears_back:
         ears = (_pts((-14, -3), (-21, -12), (-6, -11)), _pts((8, -11), (23, -12), (16, -3)))
     else:
         ears = (_pts((-14, -4), (-11, -20), (-3, -11)), _pts((5, -11), (14, -20), (16, -4)))
@@ -250,7 +328,13 @@ def draw_head(p: QPainter, pal: Palette, cx: float, cy: float, pose: Pose, tilt:
     _fill_shape(p, pal, head, pal.fur, deco)
 
     # muzzle
-    if pal.points is None:
+    if pal.round_ears:  # big-cat muzzle: broader, with a lighter chin
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(pal.belly)
+        p.drawEllipse(QPointF(-0.6, 5.8), 4.4, 3.6)
+        p.drawEllipse(QPointF(4.6, 5.8), 4.4, 3.6)
+        p.drawEllipse(QPointF(2.0, 9.2), 3.4, 2.2)
+    elif pal.points is None:
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(pal.belly)
         p.drawEllipse(QPointF(-0.2, 5.6), 3.6, 3.0)
@@ -715,15 +799,16 @@ def make_icon_image(size: int = 256, palette=None):
     """Render a cat face to a QImage (used for tray / window / packaging icons)."""
     from PySide6.QtGui import QImage
 
-    from .palettes import get_palette
+    from .palettes import DEFAULT_PALETTE, get_palette
 
-    pal = palette or get_palette("orange")
+    pal = palette or get_palette(DEFAULT_PALETTE)
     img = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
     img.fill(Qt.GlobalColor.transparent)
     p = QPainter(img)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.translate(size / 2, size * 0.58)
-    s = size / 44.0
+    maned = pal.mane is not None
+    p.translate(size / 2, size * (0.52 if maned else 0.58))
+    s = size / (56.0 if maned else 44.0)
     p.scale(s, s)
     p.translate(-1, 0)
     draw_head(p, pal, 0, 0, Pose(eyes="open", look_x=0.3))

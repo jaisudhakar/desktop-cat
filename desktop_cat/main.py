@@ -18,22 +18,29 @@ def _prepare_platform():
 
 def _parse_args(argv):
     from . import __version__
+    from .edition import EDITION
+    from .palettes import PALETTE_SETS
 
-    parser = argparse.ArgumentParser(prog="desktop-cat", description="A playful cat that lives on your desktop.")
-    parser.add_argument("--add-cat", action="store_true", help="add another cat (also works while running)")
-    parser.add_argument("--coat", help="coat for the new cat: orange, black, grey, white, tuxedo, calico, siamese")
-    parser.add_argument("--reset", action="store_true", help="start over with one cat and default settings")
+    a = EDITION.animal
+    coats = ", ".join(PALETTE_SETS[EDITION.key])
+    parser = argparse.ArgumentParser(prog=EDITION.app_id, description=f"A playful {a} that lives on your desktop.")
+    flags = ["--add-cat"] + ([f"--add-{a}"] if a != "cat" else [])
+    parser.add_argument(*flags, dest="add_cat", action="store_true", help=f"add another {a} (also works while running)")
+    parser.add_argument("--coat", help=f"coat for the new {a}: {coats}")
+    parser.add_argument("--reset", action="store_true", help=f"start over with one {a} and default settings")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     args, _unknown = parser.parse_known_args(argv)
     return args
 
 
 def _server_name() -> str:
+    from .edition import EDITION
+
     try:
         user = getpass.getuser()
     except Exception:  # noqa: BLE001
         user = "user"
-    return f"desktop-cat-{''.join(ch for ch in user if ch.isalnum()) or 'user'}"
+    return f"{EDITION.app_id}-{''.join(ch for ch in user if ch.isalnum()) or 'user'}"
 
 
 def main(argv=None) -> int:
@@ -46,6 +53,7 @@ def main(argv=None) -> int:
     from PySide6.QtNetwork import QLocalServer, QLocalSocket
     from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
+    from .edition import EDITION
     from .menu import Tray, app_icon, fill_menu
     from .playground import Playground
     from .settings import APP_NAME, Settings, config_dir
@@ -54,8 +62,8 @@ def main(argv=None) -> int:
     app = QApplication([sys.argv[0]] + argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationDisplayName(APP_NAME)
-    app.setOrganizationName("DesktopCat")
-    app.setDesktopFileName("desktop-cat")
+    app.setOrganizationName(EDITION.folder)
+    app.setDesktopFileName(EDITION.app_id)
     app.setQuitOnLastWindowClosed(False)
     app.setWindowIcon(app_icon())
 
@@ -88,7 +96,7 @@ def main(argv=None) -> int:
             pg.add_cat(msg[4:] or None)
         else:
             for cat in pg.cats:
-                cat.say("Meow?", 1.5)
+                cat.say(EDITION.hello, 1.5)
 
     def on_connection():
         conn = server.nextPendingConnection()
@@ -109,13 +117,13 @@ def main(argv=None) -> int:
     for entry in settings.cats or []:
         pg.add_cat(entry.get("coat"), entry.get("name"), save=False)
     if not pg.cats:
-        pg.add_cat(args.coat or "orange", "Mochi", save=False)
+        pg.add_cat(args.coat or EDITION.default_coat, EDITION.first_name, save=False)
     elif args.add_cat:
         pg.add_cat(args.coat)
 
     tray = Tray(pg) if QSystemTrayIcon.isSystemTrayAvailable() else None
     if tray is None:
-        print("desktop-cat: no system tray found; right-click a cat for the menu.", file=sys.stderr)
+        print(f"{EDITION.app_id}: no system tray found; right-click a {EDITION.animal} for the menu.", file=sys.stderr)
 
     pg.start()
     app.aboutToQuit.connect(pg.shutdown)

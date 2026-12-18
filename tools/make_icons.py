@@ -1,6 +1,7 @@
 """Render the app icon (a cat face) to assets/ as PNGs and a multi-size .ico.
 
     python tools/make_icons.py
+    DESKTOP_PET_EDITION=lion python tools/make_icons.py     # lion face, to assets/lion/
 """
 import os
 import struct
@@ -42,6 +43,8 @@ def write_ico(path: Path, sizes):
 def main():
     QGuiApplication.instance() or QGuiApplication(sys.argv)
     out = ROOT / "assets"
+    if os.environ.get("DESKTOP_PET_EDITION", "cat").strip().lower() == "lion":
+        out = out / "lion"
     out.mkdir(exist_ok=True)
     for size in (48, 128, 256, 512):
         (out / f"icon-{size}.png").write_bytes(png_bytes(size))
